@@ -328,11 +328,15 @@ impl PyWholeBodyDanceId {
     #[classattr]
     const MICHAEL_DANCE_3: Self = Self(WholeBodyDanceId::MichaelDance3);
     #[classattr]
-    const MOON_WALK: Self = Self(WholeBodyDanceId::MoonWalk);
-    #[classattr]
     const BOXING_STYLE_KICK: Self = Self(WholeBodyDanceId::BoxingStyleKick);
     #[classattr]
     const ROUNDHOUSE_KICK: Self = Self(WholeBodyDanceId::RoundhouseKick);
+    #[classattr]
+    const SHAN_HE_GU_REN_DANCE: Self = Self(WholeBodyDanceId::ShanHeGuRenDance);
+    #[classattr]
+    const GAI_GE_CHUN_FENG_DANCE: Self = Self(WholeBodyDanceId::GaiGeChunFengDance);
+    #[classattr]
+    const MICHAEL_DANCE_1_AND_2: Self = Self(WholeBodyDanceId::MichaelDance1And2);
 
     fn __repr__(&self) -> String {
         match self.0 {
@@ -340,9 +344,15 @@ impl PyWholeBodyDanceId {
             WholeBodyDanceId::MichaelDance1 => "WholeBodyDanceId.MICHAEL_DANCE_1".to_string(),
             WholeBodyDanceId::MichaelDance2 => "WholeBodyDanceId.MICHAEL_DANCE_2".to_string(),
             WholeBodyDanceId::MichaelDance3 => "WholeBodyDanceId.MICHAEL_DANCE_3".to_string(),
-            WholeBodyDanceId::MoonWalk => "WholeBodyDanceId.MOON_WALK".to_string(),
             WholeBodyDanceId::BoxingStyleKick => "WholeBodyDanceId.BOXING_STYLE_KICK".to_string(),
             WholeBodyDanceId::RoundhouseKick => "WholeBodyDanceId.ROUNDHOUSE_KICK".to_string(),
+            WholeBodyDanceId::ShanHeGuRenDance => "WholeBodyDanceId.SHAN_HE_GU_REN_DANCE".to_string(),
+            WholeBodyDanceId::GaiGeChunFengDance => {
+                "WholeBodyDanceId.GAI_GE_CHUN_FENG_DANCE".to_string()
+            }
+            WholeBodyDanceId::MichaelDance1And2 => {
+                "WholeBodyDanceId.MICHAEL_DANCE_1_AND_2".to_string()
+            }
         }
     }
 
@@ -418,6 +428,8 @@ impl PyBodyControl {
     const GOALIE: Self = Self(BodyControl::Goalie);
     #[classattr]
     const WBC_GAIT: Self = Self(BodyControl::WbcGait);
+    #[classattr]
+    const LION_DANCE_PREPARE_POSE: Self = Self(BodyControl::LionDancePreparePose);
 
     fn __repr__(&self) -> String {
         match self.0 {
@@ -434,6 +446,7 @@ impl PyBodyControl {
             BodyControl::InsideFoot => "BodyControl.INSIDE_FOOT".to_string(),
             BodyControl::Goalie => "BodyControl.GOALIE".to_string(),
             BodyControl::WbcGait => "BodyControl.WBC_GAIT".to_string(),
+            BodyControl::LionDancePreparePose => "BodyControl.LION_DANCE_PREPARE_POSE".to_string(),
         }
     }
 
@@ -1175,12 +1188,15 @@ pub struct PyGetRobotInfoResponse(GetRobotInfoResponse);
 #[pymethods]
 impl PyGetRobotInfoResponse {
     #[new]
+    #[pyo3(signature = (name, nickname, version, model, serial_number, edition = String::new(), region = String::new()))]
     fn new(
         name: String,
         nickname: String,
         version: String,
         model: String,
         serial_number: String,
+        edition: String,
+        region: String,
     ) -> Self {
         Self(GetRobotInfoResponse {
             name,
@@ -1188,6 +1204,8 @@ impl PyGetRobotInfoResponse {
             version,
             model,
             serial_number,
+            edition,
+            region,
         })
     }
 
@@ -1216,10 +1234,26 @@ impl PyGetRobotInfoResponse {
         self.0.serial_number.clone()
     }
 
+    #[getter]
+    fn edition(&self) -> String {
+        self.0.edition.clone()
+    }
+
+    #[getter]
+    fn region(&self) -> String {
+        self.0.region.clone()
+    }
+
     fn __repr__(&self) -> String {
         format!(
-            "GetRobotInfoResponse(name='{}', nickname='{}', version='{}', model='{}', serial_number='{}')",
-            self.0.name, self.0.nickname, self.0.version, self.0.model, self.0.serial_number
+            "GetRobotInfoResponse(name='{}', nickname='{}', version='{}', model='{}', serial_number='{}', edition='{}', region='{}')",
+            self.0.name,
+            self.0.nickname,
+            self.0.version,
+            self.0.model,
+            self.0.serial_number,
+            self.0.edition,
+            self.0.region,
         )
     }
 }

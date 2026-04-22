@@ -43,11 +43,36 @@ crate::api_id_enum! {
         ExitWbcGait = 2036,
         MoveDualHandEndEffector = 2037,
         VisualKick = 2038,
+        LionDancePrepare = 2039,
+        LionDanceStart = 2040,
+        LionDanceMove = 2041,
+        SwitchGait = 2042,
+    }
+}
+
+crate::api_id_enum! {
+    /// Robot gait types (firmware v1.6).
+    GaitType {
+        WholeBodyHumanlikeGait = 0,
+        HalfBodyHumanlikeGait = 1,
+        HalfBodyHumanlikeGaitV2 = 2,
+    }
+}
+
+crate::api_id_enum! {
+    /// Visual kick versions (firmware v1.6).
+    VisualKickVersion {
+        /// Initial/base version.
+        V1 = 0,
+        /// V2 version with a stronger kick.
+        V2 = 1,
     }
 }
 
 crate::api_id_enum! {
     /// High-level body behavior identifiers.
+    ///
+    /// Added in firmware v1.6: `LionDancePreparePose` (13).
     BodyControl {
         Unknown = 0,
         Damping = 1,
@@ -62,6 +87,7 @@ crate::api_id_enum! {
         InsideFoot = 10,
         Goalie = 11,
         WbcGait = 12,
+        LionDancePreparePose = 13,
     }
 }
 
@@ -134,15 +160,19 @@ crate::api_id_enum! {
 }
 
 crate::api_id_enum! {
-    /// Whole-body dance identifiers.
+    /// Whole-body dance identifiers (firmware v1.6).
+    ///
+    /// Breaking change vs. pre-v1.6: `MoonWalk` (id 4) was removed upstream.
     WholeBodyDanceId {
         ArbicDance = 0,
         MichaelDance1 = 1,
         MichaelDance2 = 2,
         MichaelDance3 = 3,
-        MoonWalk = 4,
         BoxingStyleKick = 5,
         RoundhouseKick = 6,
+        ShanHeGuRenDance = 7,
+        GaiGeChunFengDance = 8,
+        MichaelDance1And2 = 9,
     }
 }
 
@@ -265,6 +295,8 @@ impl GetStatusResponse {
 }
 
 /// Basic robot identity and version information.
+///
+/// Added in firmware v1.6: `edition` and `region` fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GetRobotInfoResponse {
     pub name: String,
@@ -272,6 +304,10 @@ pub struct GetRobotInfoResponse {
     pub version: String,
     pub model: String,
     pub serial_number: String,
+    /// Robot edition (e.g. `K1 XXX`, `T1 XXX`). Introduced in firmware v1.6.
+    pub edition: String,
+    /// Robot region (e.g. `CN`, `Global`). Introduced in firmware v1.6.
+    pub region: String,
 }
 
 /// Model parameters used by custom trajectories.
@@ -305,3 +341,34 @@ pub struct LoadCustomTrainedTrajResponse {
 
 /// Convenience alias matching the C++ naming.
 pub type HandIndex = Hand;
+
+/// Request body for `LocoApiId::VisualKick` (firmware v1.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VisualKickBody {
+    pub start: bool,
+    pub version: VisualKickVersion,
+}
+
+/// Request body for `LocoApiId::SwitchGait` (firmware v1.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SwitchGaitBody {
+    pub gait_type: GaitType,
+}
+
+/// Request body for `LocoApiId::LionDancePrepare` (firmware v1.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LionDancePrepareBody {
+    pub start: bool,
+}
+
+/// Request body for `LocoApiId::LionDanceMove` (firmware v1.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LionDanceMoveBody {
+    pub start: bool,
+}
+
+/// Request body for `LocoApiId::LionDanceStart` (firmware v1.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LionDanceStartBody {
+    pub dance_idx: i32,
+}
