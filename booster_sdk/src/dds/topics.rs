@@ -45,6 +45,14 @@ pub const TYPE_SAFE_MODE: &str = "booster_msgs::msg::dds_::BinaryData_";
 pub const TYPE_SUBTITLE: &str = "booster_interface::msg::dds_::Subtitle_";
 pub const TYPE_ASR_CHUNK: &str = "booster_interface::msg::dds_::AsrChunk_";
 
+// Firmware v1.6 (non-audio) DDS type names.
+pub const TYPE_KICK: &str = "brain::msg::dds_::Kick_";
+pub const TYPE_ROBOCUP_BEHAVIOR_STATUS: &str =
+    "booster_interface::msg::dds_::RobocupBehaviorStatus_";
+pub const TYPE_ODOMETER: &str = "booster_interface::msg::dds_::Odometer_";
+pub const TYPE_LOW_CMD: &str = "booster_interface::msg::dds_::LowCmd_";
+pub const TYPE_LOW_STATE: &str = "booster_interface::msg::dds_::LowState_";
+
 pub const LOCO_API_TOPIC: &str = "rt/LocoApiTopic";
 pub const AI_API_TOPIC: &str = "rt/AiApiTopic";
 pub const LUI_API_TOPIC: &str = "rt/LuiApiTopic";
@@ -182,6 +190,60 @@ pub fn lui_asr_chunk_topic() -> TopicSpec {
         name: "rt/lui_asr_chunk".to_owned(),
         type_name: TYPE_ASR_CHUNK,
         qos: qos_reliable_keep_last(16),
+        kind: TopicKind::NoKey,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Firmware v1.6 (non-audio) topic specs.
+// ---------------------------------------------------------------------------
+
+/// `rt/kick_ball` — brain kick-reference topic introduced in firmware v1.6.
+pub fn kick_reference_topic() -> TopicSpec {
+    TopicSpec {
+        name: "rt/kick_ball".to_owned(),
+        type_name: TYPE_KICK,
+        qos: qos_reliable_keep_last(10),
+        kind: TopicKind::NoKey,
+    }
+}
+
+/// `rt/robocup_behavior_status` — robocup behavior status topic in firmware v1.6.
+pub fn robocup_behavior_status_topic() -> TopicSpec {
+    TopicSpec {
+        name: "rt/robocup_behavior_status".to_owned(),
+        type_name: TYPE_ROBOCUP_BEHAVIOR_STATUS,
+        qos: qos_reliable_keep_last(1),
+        kind: TopicKind::NoKey,
+    }
+}
+
+/// `rt/odometer_state` — robot odometer topic used by `MoveController`.
+pub fn odometer_state_topic() -> TopicSpec {
+    TopicSpec {
+        name: "rt/odometer_state".to_owned(),
+        type_name: TYPE_ODOMETER,
+        qos: qos_best_effort_keep_last(1),
+        kind: TopicKind::NoKey,
+    }
+}
+
+/// `rt/low_state` — low-level robot state topic used by `ArmController`.
+pub fn low_state_topic() -> TopicSpec {
+    TopicSpec {
+        name: "rt/low_state".to_owned(),
+        type_name: TYPE_LOW_STATE,
+        qos: qos_best_effort_keep_last(1),
+        kind: TopicKind::NoKey,
+    }
+}
+
+/// `rt/joint_ctrl` — low-level joint command topic used by `ArmController`.
+pub fn joint_ctrl_topic() -> TopicSpec {
+    TopicSpec {
+        name: "rt/joint_ctrl".to_owned(),
+        type_name: TYPE_LOW_CMD,
+        qos: qos_reliable_keep_last(10),
         kind: TopicKind::NoKey,
     }
 }
