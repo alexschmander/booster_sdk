@@ -79,3 +79,10 @@ docs/_build/
 
 # Pyenv
 .python-version
+
+booster_robotics_sdk_release/
+
+.worktrees/
+node_modules/
+package-lock.json
+package.json
