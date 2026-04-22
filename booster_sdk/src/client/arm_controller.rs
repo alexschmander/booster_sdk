@@ -105,9 +105,7 @@ impl ArmController {
             "joint_count must be greater than the last arm joint index ({ARM_JOINT_END})"
         );
 
-        let publisher = client
-            .node()
-            .publisher::<LowCmd>(&joint_ctrl_topic())?;
+        let publisher = client.node().publisher::<LowCmd>(&joint_ctrl_topic())?;
         let mut subscription = client
             .node()
             .subscribe::<LowState>(&low_state_topic(), 16)?;
@@ -161,12 +159,7 @@ impl ArmController {
     }
 
     /// Queue a goal position for a named arm joint.
-    pub fn control_arm(
-        &mut self,
-        joint: ArmJoint,
-        target_rad: f32,
-        duration_ms: f32,
-    ) -> &mut Self {
+    pub fn control_arm(&mut self, joint: ArmJoint, target_rad: f32, duration_ms: f32) -> &mut Self {
         self.control_arm_index(joint as usize, target_rad, duration_ms)
     }
 
@@ -294,7 +287,7 @@ impl ArmController {
 
 #[cfg(test)]
 mod tests {
-    use super::{ArmJoint, ARM_JOINT_END, ARM_JOINT_START};
+    use super::{ARM_JOINT_END, ARM_JOINT_START, ArmJoint};
 
     #[test]
     fn arm_joint_indices_lie_in_expected_range() {

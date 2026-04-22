@@ -346,7 +346,9 @@ impl PyWholeBodyDanceId {
             WholeBodyDanceId::MichaelDance3 => "WholeBodyDanceId.MICHAEL_DANCE_3".to_string(),
             WholeBodyDanceId::BoxingStyleKick => "WholeBodyDanceId.BOXING_STYLE_KICK".to_string(),
             WholeBodyDanceId::RoundhouseKick => "WholeBodyDanceId.ROUNDHOUSE_KICK".to_string(),
-            WholeBodyDanceId::ShanHeGuRenDance => "WholeBodyDanceId.SHAN_HE_GU_REN_DANCE".to_string(),
+            WholeBodyDanceId::ShanHeGuRenDance => {
+                "WholeBodyDanceId.SHAN_HE_GU_REN_DANCE".to_string()
+            }
             WholeBodyDanceId::GaiGeChunFengDance => {
                 "WholeBodyDanceId.GAI_GE_CHUN_FENG_DANCE".to_string()
             }

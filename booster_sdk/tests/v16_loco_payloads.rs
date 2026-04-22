@@ -3,7 +3,10 @@
 //! These tests assert the exact JSON payload shape sent to the robot so that
 //! drift from upstream cannot go unnoticed.
 
-use booster_sdk::types::{GaitType, LionDanceMoveBody, LionDancePrepareBody, LionDanceStartBody, SwitchGaitBody, VisualKickBody, VisualKickVersion};
+use booster_sdk::types::{
+    GaitType, LionDanceMoveBody, LionDancePrepareBody, LionDanceStartBody, SwitchGaitBody,
+    VisualKickBody, VisualKickVersion,
+};
 
 #[test]
 fn visual_kick_payload_contains_start_and_version() {

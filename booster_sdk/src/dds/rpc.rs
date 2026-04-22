@@ -201,11 +201,7 @@ impl RpcClient {
     /// Returns `true` once the wait completes; this cannot currently return
     /// `false` because there is no introspection hook to detect a truly
     /// unreachable service. Future iterations will tighten this contract.
-    pub async fn wait_for_service(
-        &self,
-        timeout: Duration,
-        _require_response_path: bool,
-    ) -> bool {
+    pub async fn wait_for_service(&self, timeout: Duration, _require_response_path: bool) -> bool {
         let start = Instant::now();
         let min_wait = std::cmp::min(timeout, self.startup_wait);
         if min_wait > Duration::ZERO {

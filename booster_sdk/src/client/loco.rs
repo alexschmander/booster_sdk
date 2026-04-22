@@ -6,17 +6,16 @@ use crate::dds::{
     BatteryState, BinaryData, ButtonEventMsg, DdsNode, DdsPublisher, DdsSubscription,
     GripperControl, Kick, LightControlMsg, MotionState, RemoteControllerState,
     RobocupBehaviorStatusMsg, RobotProcessStateMsg, RobotStatusDdsMsg, RpcClient, RpcClientOptions,
-    SafeMode, battery_state_topic, button_event_topic, device_gateway_topic,
-    gripper_control_topic, kick_reference_topic, light_control_topic, motion_state_topic,
-    process_state_topic, remote_controller_topic, robocup_behavior_status_topic, safe_mode_topic,
-    video_stream_topic,
+    SafeMode, battery_state_topic, button_event_topic, device_gateway_topic, gripper_control_topic,
+    kick_reference_topic, light_control_topic, motion_state_topic, process_state_topic,
+    remote_controller_topic, robocup_behavior_status_topic, safe_mode_topic, video_stream_topic,
 };
 use crate::types::{
     BoosterHandType, CustomTrainedTraj, DanceId, DexterousFingerParameter, Frame, GaitType,
     GetModeResponse, GetRobotInfoResponse, GetStatusResponse, GripperControlMode, GripperMode,
     GripperMotionParameter, Hand, HandAction, HandIndex, LionDanceMoveBody, LionDancePrepareBody,
-    LionDanceStartBody, LoadCustomTrainedTrajResponse, LocoApiId, Result, RobotMode, SwitchGaitBody,
-    Transform, VisualKickBody, VisualKickVersion, WholeBodyDanceId,
+    LionDanceStartBody, LoadCustomTrainedTrajResponse, LocoApiId, Result, RobotMode,
+    SwitchGaitBody, Transform, VisualKickBody, VisualKickVersion, WholeBodyDanceId,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -64,11 +63,7 @@ impl BoosterClient {
     ///
     /// Returns `true` once the wait completed (best-effort). See
     /// [`RpcClient::wait_for_service`] for caveats.
-    pub async fn wait_for_service(
-        &self,
-        timeout: Duration,
-        require_response_path: bool,
-    ) -> bool {
+    pub async fn wait_for_service(&self, timeout: Duration, require_response_path: bool) -> bool {
         self.rpc
             .wait_for_service(timeout, require_response_path)
             .await
@@ -428,9 +423,7 @@ impl BoosterClient {
     /// explicitly to match upstream behavior.
     pub async fn visual_kick(&self, start: bool, version: VisualKickVersion) -> Result<()> {
         let body = VisualKickBody { start, version };
-        self.rpc
-            .call_serialized(LocoApiId::VisualKick, &body)
-            .await
+        self.rpc.call_serialized(LocoApiId::VisualKick, &body).await
     }
 
     /// Lion-dance prepare pose (firmware v1.6).
@@ -467,9 +460,7 @@ impl BoosterClient {
     /// Switch gait type (firmware v1.6).
     pub async fn switch_gait(&self, gait_type: GaitType) -> Result<()> {
         let body = SwitchGaitBody { gait_type };
-        self.rpc
-            .call_serialized(LocoApiId::SwitchGait, &body)
-            .await
+        self.rpc.call_serialized(LocoApiId::SwitchGait, &body).await
     }
 
     /// Publish a raw gripper control topic message.

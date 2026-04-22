@@ -49,7 +49,9 @@ impl MoveController {
     /// `rt/odometer_state`. Callers should additionally invoke
     /// [`BoosterClient::reset_odometry`] once the pose stream is ready.
     pub fn from_client(client: Arc<BoosterClient>) -> Result<Self> {
-        let mut subscription = client.node().subscribe::<Odometer>(&odometer_state_topic(), 16)?;
+        let mut subscription = client
+            .node()
+            .subscribe::<Odometer>(&odometer_state_topic(), 16)?;
         let pose = Arc::new(RwLock::new(Pose::default()));
 
         {
