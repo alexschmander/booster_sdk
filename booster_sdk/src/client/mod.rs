@@ -1,12 +1,16 @@
 //! High-level client APIs for the Booster Robotics SDK.
 
 pub mod ai;
+pub mod arm_controller;
 pub mod light_control;
 pub mod loco;
+pub mod move_controller;
 pub mod vision;
 pub mod x5_camera;
 
+pub use arm_controller::{ArmController, ArmJoint};
 pub use loco::BoosterClient;
+pub use move_controller::MoveController;
 
 /// Declare an i32-backed enum with serde, `From<i32>`, and `TryFrom<i32>`.
 ///
