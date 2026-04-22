@@ -1683,8 +1683,15 @@ impl PyBoosterClient {
     }
 
     fn visual_kick(&self, py: Python<'_>, start: bool) -> PyResult<()> {
+        // NOTE: Python binding port for v1.6 is deferred. The Rust-side
+        // `visual_kick` API now requires an explicit `VisualKickVersion`;
+        // we default to `V1` here to keep Python callers source-compatible.
+        use booster_sdk::types::VisualKickVersion;
         let client = Arc::clone(&self.client);
-        wait_for_future(py, async move { client.visual_kick(start).await }).map_err(to_py_err)
+        wait_for_future(py, async move {
+            client.visual_kick(start, VisualKickVersion::V1).await
+        })
+        .map_err(to_py_err)
     }
 
     fn publish_gripper_command(&self, command: PyGripperCommand) -> PyResult<()> {

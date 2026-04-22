@@ -4,17 +4,19 @@ use std::time::Duration;
 
 use crate::dds::{
     BatteryState, BinaryData, ButtonEventMsg, DdsNode, DdsPublisher, DdsSubscription,
-    GripperControl, LightControlMsg, MotionState, RemoteControllerState, RobotProcessStateMsg,
-    RobotStatusDdsMsg, RpcClient, RpcClientOptions, SafeMode, battery_state_topic,
-    button_event_topic, device_gateway_topic, gripper_control_topic, light_control_topic,
-    motion_state_topic, process_state_topic, remote_controller_topic, safe_mode_topic,
+    GripperControl, Kick, LightControlMsg, MotionState, RemoteControllerState,
+    RobocupBehaviorStatusMsg, RobotProcessStateMsg, RobotStatusDdsMsg, RpcClient, RpcClientOptions,
+    SafeMode, battery_state_topic, button_event_topic, device_gateway_topic,
+    gripper_control_topic, kick_reference_topic, light_control_topic, motion_state_topic,
+    process_state_topic, remote_controller_topic, robocup_behavior_status_topic, safe_mode_topic,
     video_stream_topic,
 };
 use crate::types::{
-    BoosterHandType, CustomTrainedTraj, DanceId, DexterousFingerParameter, Frame, GetModeResponse,
-    GetRobotInfoResponse, GetStatusResponse, GripperControlMode, GripperMode,
-    GripperMotionParameter, Hand, HandAction, HandIndex, LoadCustomTrainedTrajResponse, LocoApiId,
-    Result, RobotMode, Transform, WholeBodyDanceId,
+    BoosterHandType, CustomTrainedTraj, DanceId, DexterousFingerParameter, Frame, GaitType,
+    GetModeResponse, GetRobotInfoResponse, GetStatusResponse, GripperControlMode, GripperMode,
+    GripperMotionParameter, Hand, HandAction, HandIndex, LionDanceMoveBody, LionDancePrepareBody,
+    LionDanceStartBody, LoadCustomTrainedTrajResponse, LocoApiId, Result, RobotMode, SwitchGaitBody,
+    Transform, VisualKickBody, VisualKickVersion, WholeBodyDanceId,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -26,6 +28,7 @@ pub struct BoosterClient {
     gripper_publisher: DdsPublisher<GripperControl>,
     light_publisher: DdsPublisher<LightControlMsg>,
     safe_mode_publisher: DdsPublisher<SafeMode>,
+    kick_publisher: DdsPublisher<Kick>,
 }
 
 impl BoosterClient {
@@ -46,13 +49,29 @@ impl BoosterClient {
         let gripper_publisher = node.publisher::<GripperControl>(&gripper_control_topic())?;
         let light_publisher = node.publisher::<LightControlMsg>(&light_control_topic())?;
         let safe_mode_publisher = node.publisher::<SafeMode>(&safe_mode_topic())?;
+        let kick_publisher = node.publisher::<Kick>(&kick_reference_topic())?;
 
         Ok(Self {
             rpc,
             gripper_publisher,
             light_publisher,
             safe_mode_publisher,
+            kick_publisher,
         })
+    }
+
+    /// Wait for the locomotion service endpoints to become reachable.
+    ///
+    /// Returns `true` once the wait completed (best-effort). See
+    /// [`RpcClient::wait_for_service`] for caveats.
+    pub async fn wait_for_service(
+        &self,
+        timeout: Duration,
+        require_response_path: bool,
+    ) -> bool {
+        self.rpc
+            .wait_for_service(timeout, require_response_path)
+            .await
     }
 
     /// Access the underlying DDS node.
@@ -81,10 +100,22 @@ impl BoosterClient {
         self.rpc.call_response(LocoApiId::GetRobotInfo, "").await
     }
 
-    /// Move the robot base in body frame.
+    /// Move the robot base in body frame (awaits a server response).
     pub async fn move_robot(&self, vx: f32, vy: f32, vyaw: f32) -> Result<()> {
         let param = json!({ "vx": vx, "vy": vy, "vyaw": vyaw }).to_string();
         self.rpc.call_void(LocoApiId::Move, param).await
+    }
+
+    /// Fire-and-forget move command (firmware v1.6).
+    ///
+    /// Equivalent to `move_robot` but does not wait for the server reply,
+    /// matching the C++ `B1LocoClient::MoveCommand` semantics. Use this in
+    /// high-frequency control loops where dropped packets are acceptable.
+    pub async fn move_command(&self, vx: f32, vy: f32, vyaw: f32) -> Result<()> {
+        let param = json!({ "vx": vx, "vy": vy, "vyaw": vyaw }).to_string();
+        self.rpc
+            .call_void_fire_and_forget(LocoApiId::Move, param)
+            .await
     }
 
     /// Rotate the head to absolute pitch/yaw angles.
@@ -391,9 +422,54 @@ impl BoosterClient {
     }
 
     /// Start or stop a visual kick (side-foot kick).
-    pub async fn visual_kick(&self, start: bool) -> Result<()> {
-        let param = json!({ "start": start }).to_string();
-        self.rpc.call_void(LocoApiId::VisualKick, param).await
+    ///
+    /// Firmware v1.6 introduced a `version` selector (`V1` is the original
+    /// behavior, `V2` is stronger). Callers must pass the desired version
+    /// explicitly to match upstream behavior.
+    pub async fn visual_kick(&self, start: bool, version: VisualKickVersion) -> Result<()> {
+        let body = VisualKickBody { start, version };
+        self.rpc
+            .call_serialized(LocoApiId::VisualKick, &body)
+            .await
+    }
+
+    /// Lion-dance prepare pose (firmware v1.6).
+    ///
+    /// `start = true` enters the lion-dance prepare pose; `false` exits it.
+    /// Only valid transitions are documented upstream; failure to honor them
+    /// may cause abrupt joint jumps on hardware.
+    pub async fn lion_dance_prepare(&self, start: bool) -> Result<()> {
+        let body = LionDancePrepareBody { start };
+        self.rpc
+            .call_serialized(LocoApiId::LionDancePrepare, &body)
+            .await
+    }
+
+    /// Start a specific lion-dance routine (firmware v1.6).
+    ///
+    /// Must only be called from `LionDancePrepare` or `LionDanceMove` — other
+    /// transitions are rejected by the robot and may cause actuator jumps.
+    pub async fn lion_dance_start(&self, dance_idx: i32) -> Result<()> {
+        let body = LionDanceStartBody { dance_idx };
+        self.rpc
+            .call_serialized(LocoApiId::LionDanceStart, &body)
+            .await
+    }
+
+    /// Start/stop lion-dance movement synchronization (firmware v1.6).
+    pub async fn lion_dance_move(&self, start: bool) -> Result<()> {
+        let body = LionDanceMoveBody { start };
+        self.rpc
+            .call_serialized(LocoApiId::LionDanceMove, &body)
+            .await
+    }
+
+    /// Switch gait type (firmware v1.6).
+    pub async fn switch_gait(&self, gait_type: GaitType) -> Result<()> {
+        let body = SwitchGaitBody { gait_type };
+        self.rpc
+            .call_serialized(LocoApiId::SwitchGait, &body)
+            .await
     }
 
     /// Publish a raw gripper control topic message.
@@ -414,6 +490,20 @@ impl BoosterClient {
     /// Publish a safe mode topic message.
     pub fn enter_safe_mode(&self, message: SafeMode) -> Result<()> {
         self.safe_mode_publisher.write(message)
+    }
+
+    /// Publish a kick-reference message on `rt/kick_ball` (firmware v1.6).
+    pub fn publish_kick_reference(&self, message: Kick) -> Result<()> {
+        self.kick_publisher.write(message)
+    }
+
+    /// Subscribe to `rt/robocup_behavior_status` (firmware v1.6).
+    pub fn subscribe_robocup_behavior_status(
+        &self,
+    ) -> Result<DdsSubscription<RobocupBehaviorStatusMsg>> {
+        self.rpc
+            .node()
+            .subscribe(&robocup_behavior_status_topic(), 16)
     }
 
     /// Subscribe to device gateway robot status messages.
