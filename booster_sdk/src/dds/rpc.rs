@@ -109,6 +109,21 @@ where
     serde_json::from_str(trimmed)
 }
 
+/// Build a firmware v1.6 RPC request header.
+///
+/// Since firmware v1.6, the protocol header includes an `expect_response`
+/// boolean (defaults to `true` if omitted by the server). Fire-and-forget
+/// requests set this to `false` to tell the server it may skip publishing
+/// a reply on the response topic.
+#[must_use]
+pub fn build_request_header(api_id: i32, expect_response: bool) -> String {
+    serde_json::json!({
+        "api_id": api_id,
+        "expect_response": expect_response,
+    })
+    .to_string()
+}
+
 fn normalize_service_topic(service_topic: &str) -> String {
     let trimmed = service_topic.trim();
     if trimmed.is_empty() {
@@ -169,6 +184,96 @@ impl RpcClient {
 
     pub fn node(&self) -> &DdsNode {
         &self.node
+    }
+
+    /// Default timeout (ms) used by [`RpcClient::wait_for_service`] when none
+    /// is specified by the caller.
+    pub const DEFAULT_WAIT_FOR_SERVICE_MS: u64 = 5000;
+
+    /// Wait for the service endpoints to become discoverable.
+    ///
+    /// This is a best-effort check that sleeps up to `timeout` so the
+    /// underlying DDS discovery has a chance to settle. The `require_response_path`
+    /// flag is accepted for C++ SDK parity; it is currently ignored by this
+    /// implementation because `rustdds` does not yet surface per-endpoint
+    /// match counts.
+    ///
+    /// Returns `true` once the wait completes; this cannot currently return
+    /// `false` because there is no introspection hook to detect a truly
+    /// unreachable service. Future iterations will tighten this contract.
+    pub async fn wait_for_service(
+        &self,
+        timeout: Duration,
+        _require_response_path: bool,
+    ) -> bool {
+        let start = Instant::now();
+        let min_wait = std::cmp::min(timeout, self.startup_wait);
+        if min_wait > Duration::ZERO {
+            tokio::time::sleep(min_wait).await;
+            self.startup_wait_done.store(true, Ordering::SeqCst);
+        }
+
+        let remaining = timeout.saturating_sub(start.elapsed());
+        if remaining > Duration::ZERO {
+            tokio::time::sleep(remaining).await;
+        }
+
+        true
+    }
+
+    /// Send an RPC request without waiting for a response (firmware v1.6).
+    ///
+    /// Sets `expect_response = false` in the header so the server may skip
+    /// publishing a reply. The caller cannot observe server-side errors for
+    /// this request and must treat it as best-effort.
+    pub async fn call_void_fire_and_forget<ApiId>(
+        &self,
+        api_id: ApiId,
+        body: impl Into<String>,
+    ) -> Result<()>
+    where
+        ApiId: Into<i32> + Copy,
+    {
+        self.send_fire_and_forget(api_id.into(), body.into()).await
+    }
+
+    async fn send_fire_and_forget(&self, api_id: i32, body: String) -> Result<()> {
+        if self.startup_wait > Duration::from_millis(0)
+            && !self.startup_wait_done.swap(true, Ordering::SeqCst)
+        {
+            tracing::debug!(
+                target: "booster_sdk::rpc",
+                service_topic = %self.service_topic,
+                startup_wait_ms = self.startup_wait.as_millis(),
+                "initial startup wait before first rpc call"
+            );
+            tokio::time::sleep(self.startup_wait).await;
+        }
+
+        let request_id = Uuid::new_v4().to_string();
+        let header = build_request_header(api_id, false);
+
+        tracing::debug!(
+            target: "booster_sdk::rpc",
+            service_topic = %self.service_topic,
+            api_id,
+            request_uuid = %request_id,
+            header = %preview_for_log(&header, 200),
+            body = %preview_for_log(&body, 300),
+            "send rpc fire-and-forget request"
+        );
+
+        let request = RpcReqMsg {
+            uuid: request_id,
+            header,
+            body,
+        };
+
+        self.request_writer
+            .write(request, None)
+            .map_err(|err| RpcError::BadRequest(format!("Failed to send request: {err}")))?;
+
+        Ok(())
     }
 
     pub async fn call_void<ApiId>(&self, api_id: ApiId, body: impl Into<String>) -> Result<()>
@@ -260,7 +365,7 @@ impl RpcClient {
 
         let request_id = Uuid::new_v4().to_string();
         let body = body.into();
-        let header = serde_json::json!({ "api_id": api_id }).to_string();
+        let header = build_request_header(api_id, true);
         let service_topic = self.service_topic.clone();
 
         tracing::debug!(
